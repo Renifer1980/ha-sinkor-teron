@@ -1,0 +1,36 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Invital Sinkor Teron",
+        "description": "Podaj adres IP lampy (port TCP 5577).",
+        "data": {
+          "host": "Adres IP",
+          "port": "Port",
+          "name": "Nazwa"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Nie można połączyć się z lampą"
+    },
+    "abort": {
+      "already_configured": "Ta lampa jest już skonfigurowana"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Invital Sinkor Teron",
+        "description": "Zmień adres IP lub port TCP lampy. Przed zapisem połączenie zostanie sprawdzone.",
+        "data": {
+          "host": "Adres IP",
+          "port": "Port"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Nie można połączyć się z lampą"
+    }
+  }
+}

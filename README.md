@@ -17,16 +17,3 @@ In HACS, search for **Invital Sinkor Teron** and install it, then restart Home A
 
 Alternatively, copy `custom_components/sinkor_teron` to `/config/custom_components/`, restart Home Assistant, then add the integration the same way.
 
-
-
-
-
-
-
-
-
-
-
-
-
-

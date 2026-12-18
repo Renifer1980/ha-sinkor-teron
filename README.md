@@ -13,5 +13,20 @@ Local, dependency-free custom integration for the Invital Sinkor Teron lamp (Zen
   - The state is reported as `white` when W > 0 and RGB is equal/nearly grey, otherwise as `rgb`.
 
 ## Install
-Copy `custom_components/sinkor_teron` to `/config/custom_components/`, restart Home Assistant, then
-Settings → Devices & services → Add integration → *Invital Sinkor Teron*. HACS: add this repo as a custom repository.
+In HACS, search for **Invital Sinkor Teron** and install it, then restart Home Assistant and go to Settings → Devices & services → Add integration → *Invital Sinkor Teron*.
+
+Alternatively, copy `custom_components/sinkor_teron` to `/config/custom_components/`, restart Home Assistant, then add the integration the same way.
+
+
+
+
+
+
+
+
+
+
+
+
+
+

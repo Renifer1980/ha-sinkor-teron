@@ -9,6 +9,9 @@ from dataclasses import dataclass
 _LOGGER = logging.getLogger(__name__)
 
 TIMEOUT = 4.0
+STATE_WAIT = 3.0
+STATE_ATTEMPTS = 3
+STATE_RETRY_PAUSE = 5.0
 CMD_QUERY = bytes((0x81, 0x8A, 0x8B, 0x96))
 CMD_ON = bytes((0x71, 0x23, 0x0F, 0xA3))
 CMD_OFF = bytes((0x71, 0x24, 0x0F, 0xA4))
@@ -90,7 +93,7 @@ class SinkorTeronClient:
     def _rgb_frame(r: int, g: int, b: int) -> bytes:
         return _with_checksum(bytes((0x31, r, g, b, 0x00, 0x00, 0xF0, 0x0F)))
 
-    async def _drain(self, reader: asyncio.StreamReader, timeout: float) -> bytes:
+    async def _drain(self, reader: asyncio.StreamReader, timeout: float, until_state: bool = False) -> bytes:
         buf = b""
         loop = asyncio.get_running_loop()
         end = loop.time() + timeout
@@ -105,6 +108,8 @@ class SinkorTeronClient:
             if not chunk:
                 break
             buf += chunk
+            if until_state and parse_state(buf) is not None:
+                break
         return buf
 
     async def _run(self, frames: list[bytes], query: bool, gap: float = 0.05) -> SinkorState | None:
@@ -148,11 +153,55 @@ class SinkorTeronClient:
                     pass
         raise SinkorTeronError(f"Cannot talk to lamp {self._host}:{self._port}: {last_err!r}")
 
+    async def _query_once(self) -> tuple[SinkorState | None, bytes]:
+        """One connection: drain, send query, wait up to STATE_WAIT for a valid frame."""
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(self._host, self._port), TIMEOUT
+        )
+        try:
+            await self._drain(reader, 0.05)
+            writer.write(CMD_QUERY)
+            await asyncio.wait_for(writer.drain(), TIMEOUT)
+            data = await self._drain(reader, STATE_WAIT, until_state=True)
+            return parse_state(data), data
+        finally:
+            writer.close()
+            try:
+                await writer.wait_closed()
+            except (OSError, asyncio.TimeoutError):
+                pass
+
     async def async_get_state(self) -> SinkorState:
-        async with self._lock:
-            state = await self._run([], True)
-        assert state is not None
-        return state
+        """Query state with up to STATE_ATTEMPTS attempts, STATE_RETRY_PAUSE s apart.
+
+        The lock is held only during each attempt, so commands are not blocked
+        during the pauses between attempts.
+        """
+        last_err: Exception | None = None
+        invalid = False
+        for attempt in range(1, STATE_ATTEMPTS + 1):
+            if attempt > 1:
+                await asyncio.sleep(STATE_RETRY_PAUSE)
+            async with self._lock:
+                try:
+                    state, data = await self._query_once()
+                except (OSError, asyncio.TimeoutError) as err:
+                    last_err = err
+                    invalid = False
+                    _LOGGER.debug("state attempt %s/%s: io error %r", attempt, STATE_ATTEMPTS, err)
+                    continue
+            if state is not None:
+                if attempt > 1:
+                    _LOGGER.debug("state attempt %s/%s succeeded", attempt, STATE_ATTEMPTS)
+                return state
+            invalid = True
+            _LOGGER.debug(
+                "state attempt %s/%s: no valid state frame (%s bytes): %s",
+                attempt, STATE_ATTEMPTS, len(data), data[:64].hex(" "),
+            )
+        if invalid:
+            raise SinkorTeronError("No valid state response from lamp")
+        raise SinkorTeronError(f"Cannot talk to lamp {self._host}:{self._port}: {last_err!r}")
 
     async def async_turn_on(self) -> None:
         async with self._lock:
